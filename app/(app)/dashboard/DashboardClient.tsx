@@ -8,7 +8,8 @@ import { FastingClock } from '@/components/fasting/FastingClock'
 import { Modal } from '@/components/ui/Modal'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { startFastingLog, updateFastingLog, cancelFastingLog, completeFastingLogAtTarget } from '@/app/actions/fasting'
-import { computeStopOutcome, formatTargetDuration } from '@/lib/fasting'
+import { computeStopOutcome, formatTargetDuration, getStreakCelebration } from '@/lib/fasting'
+import StreakCelebration from './StreakCelebration'
 
 interface DashboardClientProps {
   initialProfile: {
@@ -31,6 +32,7 @@ export default function DashboardClient({ initialProfile }: DashboardClientProps
   // manual "start the next phase" CTA instead of the normal start/stop button.
   const [justCompletedPhase, setJustCompletedPhase] = React.useState<'fasting' | 'eating' | null>(null)
   const [viewPhase, setViewPhase] = React.useState<'fasting' | 'eating'>('fasting')
+  const [celebration, setCelebration] = React.useState<{ tier: 'toast' | 'milestone'; streak: number } | null>(null)
 
   const firstName = initialProfile.full_name?.split(' ')[0] || 'there'
   const thresholdMinutes = initialProfile.min_fasting_threshold_minutes ?? 5
@@ -61,6 +63,9 @@ export default function DashboardClient({ initialProfile }: DashboardClientProps
         return
       }
       stopFast()
+      if ('streak' in result && typeof result.streak === 'number' && result.streak > 0) {
+        setCelebration(getStreakCelebration(result.streak))
+      }
     } else if (duration) {
       const result = await startFastingLog(duration, viewPhase)
       if (!result.success) {
@@ -77,9 +82,12 @@ export default function DashboardClient({ initialProfile }: DashboardClientProps
 
   const handleTargetReached = React.useCallback(async () => {
     if (!activeFastId || !startTime || !targetDuration) return
-    await completeFastingLogAtTarget(activeFastId, startTime.toISOString(), targetDuration)
+    const result = await completeFastingLogAtTarget(activeFastId, startTime.toISOString(), targetDuration)
     setJustCompletedPhase(phase)
     stopFast()
+    if (result.success && phase === 'fasting' && result.streak > 0) {
+      setCelebration(getStreakCelebration(result.streak))
+    }
   }, [activeFastId, startTime, targetDuration, phase, stopFast])
 
   const startPhase = async (nextPhase: 'fasting' | 'eating', nextDuration: number) => {
@@ -113,6 +121,7 @@ export default function DashboardClient({ initialProfile }: DashboardClientProps
 
   return (
     <div className="flex flex-col flex-1">
+      <StreakCelebration celebration={celebration} onDismiss={() => setCelebration(null)} />
       <header className="flex justify-between items-center px-container-margin py-4">
         <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-primary tracking-tighter">
           Hi, {firstName}
