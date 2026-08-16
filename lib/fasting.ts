@@ -71,6 +71,16 @@ export function getCurrentStreak(logs: StreakLog[], now: Date, phase: 'fasting' 
   return streak
 }
 
+const STREAK_MILESTONES = [7, 14, 30, 60, 100]
+
+export function getStreakCelebration(
+  streak: number
+): { tier: 'toast' | 'milestone'; streak: number } {
+  const isMilestone =
+    STREAK_MILESTONES.includes(streak) || (streak > 100 && streak % 100 === 0)
+  return { tier: isMilestone ? 'milestone' : 'toast', streak }
+}
+
 export function getCompletionRate(logs: StreakLog[], now: Date, windowDays = 30, phase: 'fasting' | 'eating' = 'fasting'): number {
   const fastingLogs = logs.filter((log) => (log.phase ?? 'fasting') === phase)
   const cutoff = now.getTime() - windowDays * 24 * 60 * 60 * 1000
