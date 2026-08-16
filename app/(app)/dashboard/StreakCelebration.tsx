@@ -1,79 +1,76 @@
 'use client'
 
 import * as React from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Flame } from 'lucide-react'
 
 interface StreakCelebrationProps {
   celebration: { tier: 'toast' | 'milestone'; streak: number } | null
   onDismiss: () => void
 }
 
-const CONFETTI_COLORS = ['#ffb84c', '#ff7a1a', '#ff4d4d', '#ffd93d', '#ffffff']
-
-// A fixed set of confetti pieces with randomized spread/spin/delay, computed
-// once per milestone show. Pure CSS animation drives the fall — no library.
-function makeConfetti() {
-  return Array.from({ length: 24 }, (_, i) => ({
-    id: i,
-    left: `${Math.random() * 100}%`,
-    dx: `${(Math.random() - 0.5) * 160}px`,
-    r: `${360 + Math.random() * 540}deg`,
-    delay: `${Math.random() * 0.4}s`,
-    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-  }))
-}
+const GLIDE = [0.2, 0.8, 0.2, 1] as const
 
 export default function StreakCelebration({ celebration, onDismiss }: StreakCelebrationProps) {
-  const [confetti, setConfetti] = React.useState<ReturnType<typeof makeConfetti>>([])
-
   React.useEffect(() => {
     if (!celebration) return
-    setConfetti(celebration.tier === 'milestone' ? makeConfetti() : [])
     const ms = celebration.tier === 'milestone' ? 6000 : 3000
     const t = setTimeout(onDismiss, ms)
     return () => clearTimeout(t)
   }, [celebration, onDismiss])
 
-  if (!celebration) return null
-
-  if (celebration.tier === 'milestone') {
-    return (
-      <div
-        role="status"
-        onClick={onDismiss}
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-black/80 cursor-pointer animate-celebrate-fade"
-      >
-        {confetti.map((c) => (
-          <span
-            key={c.id}
-            className="absolute top-0 h-2.5 w-2.5 rounded-[2px] animate-confetti-fall"
-            style={{
-              left: c.left,
-              backgroundColor: c.color,
-              animationDelay: c.delay,
-              ['--dx' as string]: c.dx,
-              ['--r' as string]: c.r,
-            }}
-          />
-        ))}
-        <div className="flex flex-col items-center gap-2 text-center animate-celebrate-pop">
-          <div className="text-7xl drop-shadow-[0_0_24px_rgba(255,122,26,0.7)]">🔥</div>
-          <div className="bg-gradient-to-b from-orange-300 to-red-500 bg-clip-text text-7xl font-black leading-none tracking-tighter text-transparent">
-            {celebration.streak}
-          </div>
-          <div className="text-lg font-bold uppercase tracking-widest text-white">Day Streak</div>
-          <div className="mt-2 text-sm text-white/60">Tap to keep it going</div>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div
-      role="status"
-      className="fixed left-1/2 top-6 z-50 flex items-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-red-500 px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_24px_rgba(255,77,77,0.4)] animate-toast-in"
-    >
-      <span className="text-base">🔥</span>
-      {celebration.streak} day streak!
-    </div>
+    <AnimatePresence>
+      {celebration?.tier === 'milestone' && (
+        <motion.div
+          key="milestone"
+          role="status"
+          onClick={onDismiss}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md cursor-pointer"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3, ease: GLIDE }}
+        >
+          <motion.div
+            className="relative aspect-square w-[min(320px,42vh)] flex flex-col items-center justify-center rounded-full bg-surface/50 shadow-float backdrop-blur-md"
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.45, ease: GLIDE }}
+          >
+            <div className="absolute inset-0 rounded-full border border-outline-variant/40 pointer-events-none" />
+            <div className="font-label-caps text-label-caps text-on-surface-variant opacity-70 mb-2">
+              DAY STREAK
+            </div>
+            <div className="font-display-clock text-display-clock tracking-tighter leading-none text-primary tabular-nums">
+              {celebration.streak}
+            </div>
+            <div className="flex items-center gap-2 mt-4 bg-secondary-container/30 px-4 py-1.5 rounded-full">
+              <Flame size={16} className="text-secondary" />
+              <span className="font-label-caps text-label-caps text-secondary">
+                {celebration.streak} DAYS STRONG
+              </span>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+
+      {celebration?.tier === 'toast' && (
+        <motion.div
+          key="toast"
+          role="status"
+          className="fixed left-1/2 top-6 z-50 flex items-center gap-2 rounded-full bg-surface px-4 py-2.5 shadow-float"
+          initial={{ opacity: 0, y: -12, x: '-50%' }}
+          animate={{ opacity: 1, y: 0, x: '-50%' }}
+          exit={{ opacity: 0, y: -12, x: '-50%' }}
+          transition={{ duration: 0.35, ease: GLIDE }}
+        >
+          <Flame size={16} className="text-primary" />
+          <span className="font-label-caps text-label-caps text-on-surface-variant">
+            {celebration.streak} DAY STREAK
+          </span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
