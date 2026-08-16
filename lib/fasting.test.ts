@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatElapsed, getFastingStage, computeStopOutcome, getRemainingSeconds, getCurrentStreak, getCompletionRate, getProgressFraction } from './fasting'
+import { formatElapsed, getFastingStage, computeStopOutcome, getRemainingSeconds, getCurrentStreak, getCompletionRate, getProgressFraction, getStreakCelebration } from './fasting'
 
 describe('formatElapsed', () => {
   it('formats seconds under an hour', () => {
@@ -201,5 +201,29 @@ describe('getProgressFraction', () => {
 
   it('is 0 for a zero-or-negative target (no division by zero)', () => {
     expect(getProgressFraction(0, 3600)).toBe(0)
+  })
+})
+
+describe('getStreakCelebration', () => {
+  it('returns toast for positive non-milestone streaks', () => {
+    for (const s of [1, 5, 13, 29, 99, 101]) {
+      expect(getStreakCelebration(s)).toEqual({ tier: 'toast', streak: s })
+    }
+  })
+
+  it('returns milestone for each hardcoded milestone', () => {
+    for (const s of [7, 14, 30, 60, 100]) {
+      expect(getStreakCelebration(s).tier).toBe('milestone')
+    }
+  })
+
+  it('returns milestone for multiples of 100 past 100', () => {
+    expect(getStreakCelebration(200).tier).toBe('milestone')
+    expect(getStreakCelebration(300).tier).toBe('milestone')
+  })
+
+  it('returns toast (not milestone) for 0 and negative streaks', () => {
+    expect(getStreakCelebration(0)).toEqual({ tier: 'toast', streak: 0 })
+    expect(getStreakCelebration(-3)).toEqual({ tier: 'toast', streak: -3 })
   })
 })

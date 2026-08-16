@@ -3,6 +3,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { getCurrentStreak } from '@/lib/fasting'
 
 async function getServerSupabase() {
   const cookieStore = await cookies()
@@ -80,7 +81,15 @@ export async function updateFastingLog(id: string, _status?: 'completed' | 'miss
 
   if (error) return { error: error.message }
   revalidatePath('/dashboard', 'layout')
-  return { success: true as const }
+
+  if (status !== 'completed') return { success: true as const }
+
+  const { data: logs } = await supabase
+    .from('fasting_logs')
+    .select('start_time, status, phase')
+    .eq('user_id', user.id)
+  const streak = getCurrentStreak(logs ?? [], now, 'fasting')
+  return { success: true as const, streak }
 }
 
 export async function completeFastingLogAtTarget(id: string, startTime: string, targetDurationHours: number) {
@@ -101,7 +110,13 @@ export async function completeFastingLogAtTarget(id: string, startTime: string, 
 
   if (error) return { error: error.message }
   revalidatePath('/dashboard', 'layout')
-  return { success: true as const }
+
+  const { data: logs } = await supabase
+    .from('fasting_logs')
+    .select('start_time, status, phase')
+    .eq('user_id', user.id)
+  const streak = getCurrentStreak(logs ?? [], new Date(), 'fasting')
+  return { success: true as const, streak }
 }
 
 export async function cancelFastingLog(id: string) {
