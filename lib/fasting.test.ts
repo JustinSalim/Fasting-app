@@ -51,6 +51,12 @@ describe('computeStopOutcome', () => {
     expect(computeStopOutcome(start, 16, now)).toEqual({ action: 'save', status: 'completed' })
   })
 
+  it('completes a fast that lands just under target (server-latency grace)', () => {
+    const now = new Date('2026-07-16T00:00:00.000Z') // exactly 16h...
+    now.setSeconds(now.getSeconds() - 30) // ...minus 30s of request latency
+    expect(computeStopOutcome(start, 16, now)).toEqual({ action: 'save', status: 'completed' })
+  })
+
   it('respects a custom threshold', () => {
     const now = new Date('2026-07-15T08:02:00.000Z') // 2 minutes elapsed
     expect(computeStopOutcome(start, 16, now, 1)).toEqual({ action: 'save', status: 'missed' })

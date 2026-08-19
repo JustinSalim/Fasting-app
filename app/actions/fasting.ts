@@ -3,7 +3,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { getCurrentStreak } from '@/lib/fasting'
+import { getCurrentStreak, isFastCompleted, COMPLETION_GRACE_MINUTES } from '@/lib/fasting'
 
 async function getServerSupabase() {
   const cookieStore = await cookies()
@@ -72,7 +72,7 @@ export async function updateFastingLog(id: string, _status?: 'completed' | 'miss
 
   const now = new Date()
   const elapsedMinutes = (now.getTime() - new Date(log.start_time).getTime()) / 60000
-  const status = elapsedMinutes >= log.target_duration_hours * 60 ? 'completed' : 'missed'
+  const status = isFastCompleted(elapsedMinutes, log.target_duration_hours) ? 'completed' : 'missed'
 
   const { error } = await supabase.from('fasting_logs').update({
     status,
@@ -101,7 +101,7 @@ export async function completeFastingLogAtTarget(id: string, startTime: string, 
   // Client fires this when it believes the target is reached; a skewed device
   // clock can trigger it hours early. Only complete if the target has actually
   // elapsed per server time.
-  if (Date.now() < targetEnd) return { error: 'Target not yet reached' }
+  if (Date.now() < targetEnd - COMPLETION_GRACE_MINUTES * 60_000) return { error: 'Target not yet reached' }
 
   const { error } = await supabase.from('fasting_logs').update({
     status: 'completed',

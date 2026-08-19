@@ -29,6 +29,15 @@ export function getProgressFraction(targetHours: number, elapsedSeconds: number)
   return Math.min(1, elapsedSeconds / targetSeconds)
 }
 
+// Grace so a fast that reaches target on the device still counts as completed
+// server-side. Request latency + clock skew means server `now` can land a few
+// seconds short of the exact target instant even when the user genuinely hit it.
+export const COMPLETION_GRACE_MINUTES = 1
+
+export function isFastCompleted(elapsedMinutes: number, targetHours: number): boolean {
+  return elapsedMinutes >= targetHours * 60 - COMPLETION_GRACE_MINUTES
+}
+
 export function computeStopOutcome(
   startTime: Date,
   targetHours: number,
@@ -41,7 +50,7 @@ export function computeStopOutcome(
     return { action: 'discard' }
   }
 
-  const status = elapsedMinutes >= targetHours * 60 ? 'completed' : 'missed'
+  const status = isFastCompleted(elapsedMinutes, targetHours) ? 'completed' : 'missed'
   return { action: 'save', status }
 }
 
